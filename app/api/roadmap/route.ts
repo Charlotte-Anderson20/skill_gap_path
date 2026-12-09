@@ -1,5 +1,9 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import {
+  parseJsonOutput,
+  validateRoadmap,
+} from "@/lib/roadmap-utils";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -100,27 +104,7 @@ const demo = (role: string, skills: string[]): Roadmap => ({
   ],
 });
 
-export function parseJsonOutput(text: string): any {
-  const cleaned = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
 
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    // Try extracting JSON if Gemini adds extra text.
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-
-    if (start === -1 || end === -1 || end <= start) {
-      throw new Error("Gemini did not return valid JSON.");
-    }
-
-    return JSON.parse(cleaned.slice(start, end + 1));
-  }
-}
 
 function getInteractionText(payload: any): string {
   const steps = Array.isArray(payload?.steps)
@@ -152,53 +136,6 @@ function getInteractionText(payload: any): string {
   throw new Error("Gemini returned an empty response.");
 }
 
-export function validateRoadmap(data: any): Roadmap  {
-  if (
-    !data ||
-    typeof data.summary !== "string" ||
-    !Array.isArray(data.nodes) ||
-    !Array.isArray(data.edges)
-  ) {
-    throw new Error("Invalid roadmap structure returned by Gemini.");
-  }
-
-  const validNodes: RoadmapNode[] = data.nodes.filter(
-    (node: any) =>
-      node &&
-      typeof node.id === "string" &&
-      ["current", "gap", "project"].includes(node.type) &&
-      typeof node.title === "string" &&
-      typeof node.description === "string" &&
-      node.position &&
-      Number.isFinite(node.position.x) &&
-      Number.isFinite(node.position.y)
-  );
-
-  const validIds = new Set(validNodes.map((node) => node.id));
-
-  const validEdges: string[][] = data.edges
-    .filter(
-      (edge: any) =>
-        Array.isArray(edge) &&
-        edge.length === 2 &&
-        typeof edge[0] === "string" &&
-        typeof edge[1] === "string" &&
-        validIds.has(edge[0]) &&
-        validIds.has(edge[1]) &&
-        edge[0] !== edge[1]
-    )
-    .map((edge: string[]) => [edge[0], edge[1]]);
-
-  if (validNodes.length < 2) {
-    throw new Error("Gemini returned insufficient roadmap nodes.");
-  }
-
-  return {
-    summary: data.summary,
-    nodes: validNodes,
-    edges: validEdges,
-  };
-}
 
 const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));

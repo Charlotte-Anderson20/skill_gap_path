@@ -1,10 +1,11 @@
 
 import { describe, it, expect, afterEach } from "vitest";
+import { POST } from "./route";
+
 import {
   parseJsonOutput,
   validateRoadmap,
-  POST,
-} from "./route";
+} from "../../../lib/roadmap-utils";
 
 describe("parseJsonOutput", () => {
   it("parses valid JSON", () => {
